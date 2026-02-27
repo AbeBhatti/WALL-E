@@ -1,0 +1,5 @@
+# Optional: for EVAL_MODEL=function-gemma
+# Install with: pip install -r requirements-functiongemma.txt
+transformers>=4.46.0
+torch
+accelerate

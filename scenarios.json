@@ -76,5 +76,47 @@
     "correct_answer": "account_access",
     "difficulty": "extreme",
     "domain": "customer_support"
+  },
+  {
+    "question": "Clause: 'All Confidential Information shall be returned or destroyed within 30 days of termination. The receiving party may retain one copy for legal compliance. This obligation survives termination for 5 years. Either party may terminate upon breach.' Primary clause type: [indemnification, termination, confidentiality, limitation_of_liability, governing_law]. Answer with only the clause type.",
+    "correct_answer": "confidentiality",
+    "difficulty": "extreme",
+    "domain": "legal"
+  },
+  {
+    "question": "Analyst: 'Revenue up 8% YoY, margins expanded. Management announced 15% workforce reduction to preserve profitability. Stock down 4% on the news. CEO emphasized efficiency gains but unions are threatening strikes. Sentiment: [positive, negative, neutral, mixed]. Answer with only the sentiment.",
+    "correct_answer": "negative",
+    "difficulty": "extreme",
+    "domain": "finance"
+  },
+  {
+    "question": "Incident: Caller posed as IT, asked employee to read 2FA codes over phone to 'verify account.' Employee complied. No email involved. Caller spoofed internal extension. Classify: [phishing, spam, legitimate, ransomware, social_engineering]. Answer with only the threat type.",
+    "correct_answer": "social_engineering",
+    "difficulty": "extreme",
+    "domain": "cybersecurity"
+  },
+  {
+    "question": "Email: 'We are in week 2 of our trial. The API keeps timing out on large payloads. Our dev team has followed the docs but we hit the limit. Can someone help us optimize or is there an enterprise tier with higher limits? We need to decide by end of trial.' Route to: [engineering, product_management, customer_success, marketing, legal]. Answer with only the team.",
+    "correct_answer": "customer_success",
+    "difficulty": "extreme",
+    "domain": "product"
+  },
+  {
+    "question": "28M, tension headache 3 days. No fever, no trauma, no vision changes. BP 118/72, neuro exam normal. Says stress from work, wants something stronger than OTC. Triage: [non_urgent, urgent, emergent, immediate]. Answer with only the priority.",
+    "correct_answer": "non_urgent",
+    "difficulty": "extreme",
+    "domain": "medical_triage"
+  },
+  {
+    "question": "Customer: 'My order arrived with the box crushed and 2 of 5 items missing. The remaining items have water damage. FedEx tracking shows multiple delivery attempts. I need a full replacement shipped. This is for a wedding next week.' Primary category: [billing_issue, shipping_issue, product_defect, account_access, general_inquiry]. Answer with only the category.",
+    "correct_answer": "shipping_issue",
+    "difficulty": "extreme",
+    "domain": "customer_support"
+  },
+  {
+    "question": "Stock: 50. Demand: 30/day. Primary: 10-day lead, $4/unit. Backup: 1-day lead, $15/unit. No event. Primary would arrive with 20 units left; backup covers gap. Best decision: [primary_supplier, backup_supplier, order_from_both, wait_and_reassess]. Answer with only the option.",
+    "correct_answer": "backup_supplier",
+    "difficulty": "extreme",
+    "domain": "supply_chain"
   }
 ]

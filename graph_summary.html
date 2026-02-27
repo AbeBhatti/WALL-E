@@ -1,0 +1,136 @@
+
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <title>Self-Healing Agent Summary</title>
+        <style>
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                margin: 20px;
+                background-color: #f9f9f9;
+            }
+            .container {
+                max-width: 1200px;
+                margin: 0 auto;
+                background-color: white;
+                border-radius: 8px;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+                padding: 20px;
+            }
+            h1 {
+                color: #333;
+                margin-bottom: 10px;
+            }
+            .subtitle {
+                color: #666;
+                margin-bottom: 20px;
+                font-size: 14px;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 20px;
+            }
+            thead {
+                background-color: #f0f0f0;
+                border-bottom: 2px solid #ccc;
+            }
+            th {
+                padding: 12px;
+                text-align: left;
+                font-weight: bold;
+                color: #333;
+            }
+            td {
+                padding: 12px;
+                border: 1px solid #ddd;
+            }
+            .success {
+                color: green;
+                font-weight: bold;
+            }
+            .error {
+                color: red;
+                font-weight: bold;
+            }
+            a {
+                color: #0066cc;
+                text-decoration: none;
+            }
+            a:hover {
+                text-decoration: underline;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1>🔄 Self-Healing Agent Progression</h1>
+            <div class="subtitle">
+                Showing repair attempts and their outcomes
+            </div>
+            
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 60px;">Attempt</th>
+                        <th>Query</th>
+                        <th style="width: 100px;">Status</th>
+                        <th style="width: 110px;">Graph</th>
+                        <th style="width: 200px;">Root Cause</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    
+        <tr style="background-color: #fff5f5;">
+            <td style="padding: 12px; border: 1px solid #ddd; text-align: center; font-weight: bold;">
+                1
+            </td>
+            <td style="padding: 12px; border: 1px solid #ddd; font-family: monospace; font-size: 13px;">
+                Calculate 15% of 200 and double it
+            </td>
+            <td style="padding: 12px; border: 1px solid #ddd; text-align: center;">
+                <span style="color: red; font-weight: bold;">✗ ERROR</span>
+            </td>
+            <td style="padding: 12px; border: 1px solid #ddd; text-align: center;">
+                <a href="graph_attempt_1.html" target="_blank" style="color: #0066cc; text-decoration: none; font-weight: bold;">
+                    View Graph →
+                </a>
+            </td>
+            <td style="padding: 12px; border: 1px solid #ddd; font-size: 12px;">
+                <small style="color: #666;">Tool Failure</small>
+            </td>
+        </tr>
+        
+        <tr style="background-color: #f0fff0;">
+            <td style="padding: 12px; border: 1px solid #ddd; text-align: center; font-weight: bold;">
+                2
+            </td>
+            <td style="padding: 12px; border: 1px solid #ddd; font-family: monospace; font-size: 13px;">
+                Be precise and verify each step. Calculate 15% of 200 and double it
+            </td>
+            <td style="padding: 12px; border: 1px solid #ddd; text-align: center;">
+                <span style="color: green; font-weight: bold;">✓ SUCCESS</span>
+            </td>
+            <td style="padding: 12px; border: 1px solid #ddd; text-align: center;">
+                <a href="graph_attempt_2.html" target="_blank" style="color: #0066cc; text-decoration: none; font-weight: bold;">
+                    View Graph →
+                </a>
+            </td>
+            <td style="padding: 12px; border: 1px solid #ddd; font-size: 12px;">
+                
+            </td>
+        </tr>
+        
+                </tbody>
+            </table>
+            
+            <div style="margin-top: 20px; padding: 15px; background-color: #f0f8ff; border-left: 4px solid #0066cc; font-size: 13px; color: #333;">
+                <strong>💡 How to read this:</strong> Each row shows one attempt of the self-healing loop. 
+                The query is modified after each error to fix the issue. Click "View Graph" to see the execution trace.
+                Red nodes indicate failures; green nodes indicate success.
+            </div>
+        </div>
+    </body>
+    </html>
+    
