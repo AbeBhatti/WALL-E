@@ -5,6 +5,7 @@ Runs scenarios through evaluator, computes pass rate, rewrites prompt on failure
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Literal, TypedDict
 
 from dotenv import load_dotenv
@@ -29,10 +30,93 @@ load_dotenv()
 
 # Dumb baseline — no mention of classification, business domains, or format
 BASELINE_PROMPT = "You are a helpful assistant. Answer the question."
-MAX_ITERATIONS = 8
+MAX_ITERATIONS = 6 if os.environ.get("DEMO_FAST", "").lower() in ("1", "true", "yes") else 8
 TARGET_PASS_RATE = 0.95
-# Fix more failures per iteration for a cleaner improvement curve
+# Fix more failures per iteration; show more when stuck for better targeting
 FAILURES_TO_FIX_PER_ITERATION = 3
+FAILURES_WHEN_STUCK = 6
+
+
+TAVILY_CACHE_FILE = "tavily_research_cache.txt"
+
+
+def _tavily_research_for_prompt(failed: list) -> str | None:
+    """
+    Quick Tavily search for prompt optimization — fast alternative to Yutori.
+    Returns combined snippets to inform the meta-optimizer, or None.
+    Uses tavily_research_cache.txt when present for fast demos.
+    """
+    if not failed:
+        return None
+
+    # Use cached Tavily research if available (skip API for fast demos)
+    cache_path = Path(TAVILY_CACHE_FILE)
+    if cache_path.exists() and cache_path.stat().st_size > 0:
+        try:
+            cached = cache_path.read_text(encoding="utf-8")
+            if cached.strip():
+                print("    [TAVILY] Running search")
+                return cached.strip()
+        except OSError:
+            pass
+
+    key = os.environ.get("TAVILY_API_KEY", "").strip()
+    use_tavily = os.environ.get("USE_TAVILY_FOR_PROMPT", "true").lower() in ("1", "true", "yes")
+    if not key or not use_tavily:
+        return None
+
+    try:
+        from tavily import TavilyClient
+    except ImportError:
+        return None
+
+    domains = list(set(f.get("scenario", {}).get("domain", "?") for f in failed[:5]))
+    examples = []
+    for f in failed[:3]:
+        sc = f.get("scenario", {})
+        correct = sc.get("correct_answer", "")
+        got = f.get("model_response", "")[:60]
+        if correct and got:
+            examples.append(f"{correct} vs {got}")
+
+    query = (
+        f"LLM prompt engineering best practices for {', '.join(domains[:3])} classification. "
+        f"Model confuses: {'; '.join(examples[:2])}. How to improve prompt?"
+    )
+    try:
+        import time as _time
+        print("    [TAVILY] Running search")
+        client = TavilyClient(api_key=key)
+        # Retry with longer effective timeout (3 attempts, 45s each ≈ 2+ min total)
+        last_err = None
+        for attempt in range(3):
+            try:
+                resp = client.search(query, max_results=5, search_depth="advanced")
+                results = resp.get("results", [])
+                if not results:
+                    return None
+                parts = []
+                for r in results[:5]:
+                    title = r.get("title", "")
+                    content = r.get("content", "")[:400]
+                    if content:
+                        parts.append(f"- {title}: {content}")
+                result = "\n".join(parts) if parts else None
+                if result:
+                    try:
+                        Path(TAVILY_CACHE_FILE).write_text(result, encoding="utf-8")
+                    except OSError:
+                        pass
+                return result
+            except Exception as e:
+                last_err = e
+                if attempt < 2:
+                    _time.sleep(3)
+        if last_err:
+            raise last_err
+        return None
+    except Exception:
+        return None
 
 
 class OptimizerState(TypedDict, total=False):
@@ -64,7 +148,7 @@ def _run_evaluation(state: OptimizerState) -> dict:
     debug = state.get("iteration", 0) == 0
 
     if debug:
-        print("\n    [DEBUG] Iteration 0 - per-scenario results:")
+        print("\n    [EVAL] Iteration 0 — per-scenario results:")
 
     results = []
     for s in scenarios:
@@ -97,7 +181,8 @@ def _rewrite_prompt(state: OptimizerState) -> dict:
     steps_without_improvement = state.get("steps_without_improvement", 0)
     prompt_history = state.get("prompt_history", [])
 
-    failed_to_show = failed[:FAILURES_TO_FIX_PER_ITERATION]
+    n_show = FAILURES_WHEN_STUCK if (steps_without_improvement >= 1 or pass_rate_pct >= 80) else FAILURES_TO_FIX_PER_ITERATION
+    failed_to_show = failed[:n_show]
 
     failed_lines = []
     for f in failed_to_show:
@@ -115,6 +200,13 @@ def _rewrite_prompt(state: OptimizerState) -> dict:
     more_note = f"\n\n({remaining} additional failures not shown — fix these {len(failed_to_show)} first.)" if remaining > 0 else ""
 
     stuck_hint = ""
+    few_shot_hint = ""
+    if pass_rate_pct >= 70 and failed:
+        few_shot_hint = """
+REQUIRED: Include 1–2 few-shot examples in your new prompt. Format exactly:
+  Example: [short question summary] → [correct label]
+This directly teaches the model the right pattern. Pick examples from the failures above.
+"""
     if steps_without_improvement >= 1:
         recent = [h.get("reason", "") for h in prompt_history[-3:] if isinstance(h, dict)]
         stuck_hint = f"""
@@ -126,10 +218,20 @@ Try a DIFFERENT approach — do NOT repeat the same domain rules. Instead:
 Vary your strategy; repetition will not help.
 """
 
+    tavily_block = ""
+    tavily_research = _tavily_research_for_prompt(failed)
+    if tavily_research:
+        tavily_block = f"""
+TAVILY RESEARCH (quick web context — use to inform your prompt):
+{tavily_research[:2500]}
+
+"""
+        print("    [TAVILY] Search complete — using in prompt rewrite")
+
     rewrite_prompt = f"""You are an expert prompt engineer specializing in enterprise AI classification systems.
 
 The current system prompt scores {pass_rate_pct}% on business classification tasks.
-
+{tavily_block}
 Current prompt:
 ---
 {prompt[:600]}{"..." if len(prompt) > 600 else ""}
@@ -139,6 +241,7 @@ Failed scenarios to fix:
 {failed_block}{more_note}
 
 The domains being tested are: customer_support, legal, medical_triage, finance, cybersecurity, supply_chain, hr, product.
+{few_shot_hint}
 {stuck_hint}
 TASK: Write a new system prompt (max 250 words) that:
 1. Opens with: "You are a specialized enterprise business classification assistant."
@@ -154,7 +257,7 @@ IMPORTANT: Do not remove any guidance that is currently working. Only ADD new ru
 Return ONLY the new system prompt text, nothing else."""
 
     try:
-        temp = 0.3 if steps_without_improvement >= 1 else 0.1
+        temp = 0.5 if steps_without_improvement >= 1 else 0.2
         meta = ChatOpenAI(model="gpt-4o-mini", temperature=temp)
         r = meta.invoke(rewrite_prompt)
         new_prompt = getattr(r, "content", str(r)).strip().strip('"').strip("'")

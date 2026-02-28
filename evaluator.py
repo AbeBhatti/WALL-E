@@ -97,7 +97,7 @@ def evaluate(system_prompt: str, scenario: dict, debug: bool = False) -> EvalRes
     except Exception as e:
         raw = ""
         if debug:
-            print(f"    [DEBUG] domain={domain} | raw=<model failed: {e}> | correct={correct_raw} | FAIL")
+            print(f"    [EVAL] domain={domain} | model failed | correct={correct_raw} | FAIL")
         return EvalResult(
             passed=False,
             model_response="",
@@ -109,7 +109,7 @@ def evaluate(system_prompt: str, scenario: dict, debug: bool = False) -> EvalRes
         error_analysis = _analyze_error(question, correct_raw, raw, "")
     if debug:
         status = "PASS" if passed else "FAIL"
-        print(f"    [DEBUG] domain={domain} | raw={raw[:120]}{'...' if len(raw)>120 else ''} | correct={correct_raw} | {status}")
+        print(f"    [EVAL] domain={domain} | raw={raw[:80]}{'...' if len(raw)>80 else ''} | correct={correct_raw} | {status}")
     return EvalResult(passed=passed, model_response=raw if isinstance(raw, str) else str(raw), error_analysis=error_analysis)
 
 

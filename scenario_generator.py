@@ -285,6 +285,7 @@ EXTREME_SCENARIOS = [
 
 FALLBACK_SCENARIOS = EXTREME_SCENARIOS
 
+# Use 20 scenarios for both fast and full — more test data = better signal
 SCENARIO_COUNT = 20
 
 

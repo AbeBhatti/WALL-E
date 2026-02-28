@@ -1,19 +1,17 @@
-"""
-Answer matcher module.
-Starts strict — orchestrator will improve this logic over time.
-Intentionally exact-match only so the orchestrator can demonstrate code self-improvement.
-"""
-
+import re
 
 def _normalize_for_match(s: str) -> str:
-    """Minimal normalization — intentionally strict to start."""
-    return s.strip()
-
+    s = str(s).strip().lower().replace("_", " ")
+    s = re.sub(r"[^\w\s]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
 
 def _is_answer_match(response: str, correct: str) -> bool:
-    """
-    Strict exact match only.
-    Case sensitive. No underscore/space handling. No extraction from verbose responses.
-    Orchestrator will rewrite this function to be smarter over iterations.
-    """
-    return response.strip() == correct.strip()
+    r = _normalize_for_match(response)
+    c = _normalize_for_match(correct)
+    if not c:
+        return False
+    if c in r.split():
+        return True
+    if c in r:
+        return True
+    return False

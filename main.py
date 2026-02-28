@@ -60,23 +60,32 @@ def main(orchestrator: bool = False):
 
     weave_ok = _init_weave()
     if weave_ok:
-        print("✓ Weave tracing enabled")
+        project = os.environ.get("WEAVE_PROJECT", "prompt-optimizer")
+        print(f"✓ W&B Weave — observability enabled (project: {project})")
     else:
-        print("○ Weave disabled (optional)")
+        print("○ W&B Weave — disabled")
+    if orchestrator:
+        yutori = "✓" if os.environ.get("USE_YUTORI_RESEARCH", "").lower() in ("1", "true", "yes") else "○"
+        tavily = "✓" if (os.environ.get("TAVILY_API_KEY") or "").strip() and os.environ.get("USE_TAVILY_FOR_PROMPT", "true").lower() in ("1", "true", "yes") else "○"
+        senso = "✓" if (os.environ.get("SENSO_API_KEY") or os.environ.get("SENSO_KEY") or "").strip() else "○"
+        eval_model = os.environ.get("EVAL_MODEL", "reka-flash-3").strip() or "reka-flash-3"
+        print(f"  Yutori {yutori}  Tavily {tavily}  Senso {senso}  |  Eval model: {eval_model}")
     print()
 
     # 1. Generate scenarios
-    print("[1/4] Generating scenarios...")
+    print("[1/4] Generating scenarios")
     from scenario_generator import generate_scenarios
     scenarios = generate_scenarios()
-    print(f"     Generated {len(scenarios)} scenarios -> scenarios.json")
+    print(f"     {len(scenarios)} scenarios → scenarios.json")
     print()
 
     # 2. Run optimization loop
+    if os.environ.get("DEMO_FAST") == "1":
+        print("     (--fast: 20 scenarios, 6 iterations)")
     if orchestrator:
-        print("[2/4] Running orchestrator (classify reasoning vs structural, fix prompt or code)...")
+        print("[2/4] Running orchestrator (Yutori + Tavily + Senso + GPT)")
     else:
-        print("[2/4] Running optimization loop (max 8 iterations, target 95%)...")
+        print("[2/4] Running optimization loop")
     print()
     baseline_prompt = "You are a helpful assistant. Answer the question."
     if orchestrator:
@@ -86,7 +95,7 @@ def main(orchestrator: bool = False):
 
     # 3. Print iteration summary
     print()
-    print("[3/4] Optimization complete. Summary:")
+    print("[3/4] Optimization complete")
     print("-" * 50)
     baseline_rate = history[0]["pass_rate"] * 100 if history else 0
     final_rate = history[-1]["pass_rate"] * 100 if history else 0
@@ -113,7 +122,7 @@ def main(orchestrator: bool = False):
     print()
 
     # 4. Neo4j + Pyvis visualization
-    print("[4/4] Generating optimization graph...")
+    print("[4/4] Generating optimization graph")
     from graph_visualizer import write_pyvis_html, update_neo4j_from_history
     html_path = write_pyvis_html(history, "optimization_graph.html")
     update_neo4j_from_history(history)
@@ -172,18 +181,21 @@ def _reset_answer_matcher():
     """Restore strict answer_matcher for a fresh demo run."""
     path = Path(__file__).parent / "answer_matcher.py"
     path.write_text(STRICT_ANSWER_MATCHER)
-    print("     Reset answer_matcher.py to strict (exact-match only)")
+    print("     Reset answer_matcher.py")
 
 
 def _parse_args():
     p = argparse.ArgumentParser(description="Automated Prompt Optimizer")
     p.add_argument("--orchestrator", action="store_true", help="Classify failures as reasoning vs structural, fix prompt or code accordingly")
     p.add_argument("--reset", action="store_true", help="Restore strict answer_matcher before running (for repeatable demo)")
+    p.add_argument("--fast", action="store_true", help="Fast demo: 10 scenarios, 5 iterations, skip Senso when cache used")
     return p.parse_args()
 
 
 if __name__ == "__main__":
     args = _parse_args()
+    if args.fast:
+        os.environ["DEMO_FAST"] = "1"
     if args.reset:
         _reset_answer_matcher()
         print()

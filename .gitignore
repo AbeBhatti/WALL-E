@@ -19,3 +19,7 @@ __pycache__/
 dist/
 build/
 .DS_Store
+
+# Generated / cached (delete to refresh)
+research_results.txt
+tavily_research_cache.txt

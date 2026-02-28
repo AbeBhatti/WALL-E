@@ -1,6 +1,11 @@
 """
 Neo4j Graph Visualizer for Prompt Optimization.
 Writes iteration nodes to Neo4j, generates pyvis HTML visualization.
+
+Neo4j Browser styling: add to the style sheet (paintbrush icon):
+  node.OptimizationIteration { color: #2980b9; border-color: #1a5276; }
+  node.OptimizationIteration[fix_type="code"] { color: #8e44ad; }
+  node.OptimizationIteration[status="failed"] { color: #c0392b; }
 """
 from __future__ import annotations
 
@@ -50,6 +55,15 @@ def clear_optimization_graph():
         d.close()
 
 
+def _node_color(fix_type: str, status: str) -> str:
+    """Return hex color for Neo4j/pyvis node."""
+    if fix_type == "prompt":
+        return "#2980b9"
+    if fix_type == "code":
+        return "#8e44ad"
+    return "#27ae60" if status == "success" else "#c0392b"
+
+
 def add_iteration_node(
     iteration: int,
     pass_rate: float,
@@ -66,13 +80,14 @@ def add_iteration_node(
     d = _get_driver()
     if d is None:
         return
+    color = _node_color(fix_type or "", status)
     try:
         with d.session() as s:
             s.run(
                 """
                 MERGE (n:OptimizationIteration {iteration: $iter})
                 SET n.pass_rate = $rate, n.prompt_text = $prompt, n.status = $status,
-                    n.prompt_change = $change, n.fix_type = $fix_type
+                    n.prompt_change = $change, n.fix_type = $fix_type, n.color = $color
                 """,
                 iter=iteration,
                 rate=pass_rate,
@@ -80,6 +95,7 @@ def add_iteration_node(
                 status=status,
                 change=prompt_change[:200],
                 fix_type=fix_type or "",
+                color=color,
             )
             if iteration > 0:
                 s.run(
@@ -104,7 +120,6 @@ def build_optimization_graph(history: list[dict]) -> dict:
     """
     Build the full optimization graph from history.
     Returns {nodes, edges} for pyvis. Works without Neo4j.
-    Blue nodes: prompt fix. Purple nodes: code fix. Green/red: success/fail (when no fix_type).
     """
     nodes = []
     edges = []
@@ -113,22 +128,43 @@ def build_optimization_graph(history: list[dict]) -> dict:
         status = "success" if rate >= 90 else "failed"
         fix_type = h.get("fix_type") or ""
         if fix_type == "prompt":
-            color = "#3498db"  # blue
+            color = "#2980b9"
+            border = "#1a5276"
         elif fix_type == "code":
-            color = "#9b59b6"  # purple
+            color = "#8e44ad"
+            border = "#6c3483"
         else:
-            color = "#2ecc71" if status == "success" else "#e74c3c"
+            color = "#27ae60" if status == "success" else "#c0392b"
+            border = "#1e8449" if status == "success" else "#922b21"
+        # Node size scales with pass rate (min 28, max 42)
+        size = 28 + int(rate / 100 * 14) if rate > 0 else 28
+        prompt_preview = (h.get("prompt", "")[:180] + "...") if len(h.get("prompt", "")) > 180 else h.get("prompt", "")
+        title = (
+            f"<b>Iteration {i}</b><br>"
+            f"Pass rate: <b>{rate:.1f}%</b><br><br>"
+            f"<i>Prompt:</i><br>{prompt_preview}"
+        )
         nodes.append({
             "id": i,
             "label": f"Iter {i}\n{rate:.0f}%",
-            "title": f"Iteration {i}\nPass rate: {rate:.1f}%\nFix: {fix_type or 'baseline'}\nPrompt: {h.get('prompt','')[:200]}...",
-            "color": color,
+            "title": title,
+            "color": {"background": color, "border": border},
+            "size": size,
+            "font": {"size": 16, "face": "arial"},
         })
         if i > 0:
             curr_h = history[i]
-            change = curr_h.get("fix_reason") or curr_h.get("prompt_change_reason", "Rewrote prompt")[:150]
-            edge_label = f"{curr_h.get('fix_type', 'prompt')}_fix" if curr_h.get("fix_type") else "prompt_evolution"
-            edges.append({"from": i - 1, "to": i, "label": edge_label, "title": change})
+            change = curr_h.get("fix_reason") or curr_h.get("prompt_change_reason", "Rewrote prompt")[:200]
+            ft = curr_h.get("fix_type") or "prompt"
+            edge_label = ""
+            edges.append({
+                "from": i - 1,
+                "to": i,
+                "label": edge_label,
+                "title": change,
+                "width": 2,
+                "color": "#7f8c8d",
+            })
     return {"nodes": nodes, "edges": edges}
 
 
@@ -139,16 +175,75 @@ def write_pyvis_html(history: list[dict], output_path: str = "optimization_graph
     except ImportError:
         return ""
     data = build_optimization_graph(history)
-    net = Network(directed=True, height="600px", width="100%")
+    net = Network(
+        directed=True,
+        height="720px",
+        width="100%",
+        bgcolor="#f8f9fa",
+        font_color="#2c3e50",
+    )
     for n in data["nodes"]:
-        net.add_node(n["id"], label=n["label"], title=n["title"], color=n["color"])
+        kwargs = {
+            "label": n["label"],
+            "title": n["title"],
+            "size": n.get("size", 30),
+            "shape": "box",
+            "margin": 12,
+            "borderWidth": 2,
+            "shadow": True,
+        }
+        if isinstance(n.get("color"), dict):
+            kwargs["color"] = n["color"]
+        else:
+            kwargs["color"] = n.get("color", "#3498db")
+        if n.get("font"):
+            kwargs["font"] = n["font"]
+        net.add_node(n["id"], **kwargs)
     for e in data["edges"]:
-        net.add_edge(e["from"], e["to"], title=e.get("title", ""))
+        edge_color = e.get("color", "#7f8c8d")
+        if isinstance(edge_color, dict):
+            edge_color = edge_color.get("color", "#7f8c8d")
+        net.add_edge(
+            e["from"],
+            e["to"],
+            title=e.get("title", ""),
+            label=e.get("label", ""),
+            width=e.get("width", 2),
+            color=edge_color,
+        )
     net.set_options("""
     var options = {
-      "nodes": {"font": {"size": 14}},
-      "edges": {"arrows": "to"},
-      "layout": {"hierarchical": {"enabled": true, "direction": "LR"}}
+      "nodes": {
+        "font": {"size": 18, "face": "arial", "color": "#2c3e50"},
+        "shape": "box",
+        "borderWidth": 2,
+        "shadow": true,
+        "margin": 14
+      },
+      "edges": {
+        "arrows": {"to": {"enabled": true, "scaleFactor": 0.8}},
+        "smooth": {"type": "cubicBezier", "roundness": 0.4},
+        "font": {"size": 12, "align": "middle"}
+      },
+      "layout": {
+        "hierarchical": {
+          "enabled": true,
+          "direction": "LR",
+          "nodeSpacing": 180,
+          "levelSeparation": 220,
+          "sortMethod": "directed",
+          "blockShifting": true,
+          "edgeMinimization": true,
+          "parentCentralization": true
+        }
+      },
+      "physics": {"enabled": false},
+      "interaction": {
+        "hover": true,
+        "tooltipDelay": 100,
+        "navigationButtons": true,
+        "keyboard": true
+      }
     }
     """)
     net.write_html(output_path)
